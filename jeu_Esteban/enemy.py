@@ -1,3 +1,4 @@
+
 class Enemy:
     def __init__(self, name, health, strength):
         self.name = name

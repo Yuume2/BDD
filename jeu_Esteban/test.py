@@ -1,6 +1,6 @@
 from pymongo import MongoClient
-from db_init import liste_characters
-from db_init import liste_monstres
+from jeu_Esteban.db_init import liste_characters
+from jeu_Esteban.db_init import liste_monstres
 
 client = MongoClient("mongodb://localhost:27017")
 db = client["jeu_rpg"]

@@ -12,4 +12,4 @@ class consumable:
 
     def restock(self, amount):
         self.quantity += amount
-        print(f"Restocked {amount} {self.name}. Total: {self.quantity}")
+        print(f"Restocked {amount} {self.name}. Total: {self.quantity}") 
