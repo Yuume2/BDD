@@ -1,8 +1,3 @@
-"""Couche d'accès aux données MongoDB (DTO + requêtes).
-
-Les classes de ce fichier représentent les documents stockés en base.
-Les classes de jeu (game_classes.py) sont construites à partir de ces DTO.
-"""
 from dataclasses import dataclass
 from typing import Dict, List, Any, Optional, TYPE_CHECKING
 
@@ -123,7 +118,7 @@ class ScoreDB:
             "player_name": self.player_name,
             "score": self.score
         }
-
+    
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "ScoreDB":
         return cls(player_name=data["player_name"], score=data["score"])
@@ -309,14 +304,14 @@ class VagueDB:
         return {
             "start_number": self.start_number,
             "end_number": self.end_number,
-            "monsters": [mon.__dict__() for mon in self.monsters]
+            "monsters":  [mon.__dict__() for mon in self.monsters]
         }
 
     @classmethod
     def find_wave_number(cls, db, vague_actuelle: int) -> int:
         """Ramène le numéro de vague dans [1, max_wave] (les vagues bouclent à chaque lap)."""
         max_wave = cls._get_max_wave(db)
-        return (vague_actuelle - 1) % max_wave + 1
+        return (vague_actuelle - 1) % max_wave + 1 
 
     @classmethod
     def get_lap(cls, db, vague_actuelle: int) -> int:
@@ -364,6 +359,7 @@ class Difficulty:
             "item_multiplier": self.item_multiplier
         }
 
+
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Difficulty":
         return cls(
@@ -387,7 +383,7 @@ class Difficulty:
                 f"Impossible de trouver la difficulté pour le LAP {lap}")
         return cls.from_dict(dict(row))
 
-
+ 
 @dataclass
 class Rarity:
     name: str
