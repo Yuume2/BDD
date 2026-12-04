@@ -8,5 +8,12 @@
   "workbench.editorAssociations": {
     "*.db": "sqlite-viewer.view",
     "*.sqlite": "sqlite-viewer.view"
-  }
+  },
+  "python-envs.pythonProjects": [
+    {
+      "path": "Jeu corrigé/main.py",
+      "envManager": "ms-python.python:system",
+      "packageManager": "ms-python.python:pip"
+    }
+  ]
 }

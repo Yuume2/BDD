@@ -31,6 +31,11 @@ def format_key(k: str) -> str:
 
 CANCEL_KEYS = (readchar.key.CTRL_C, readchar.key.ESC,
                "\x1b", "\x1b\x1b", "\x03", "\x1b\x03")
+def clear():
+	"""Clear the terminal screen."""
+	import os
+	os.system('cls' if os.name == 'nt' else 'clear')
+	
 
 
 class Affichage:
@@ -42,6 +47,7 @@ class Affichage:
 		if max_index <= 0:
 			max_index = 1
 		index_actuel = 0
+		clear()
 		with Live(vue(index_actuel), console=cls.console, refresh_per_second=20, transient=True) as live:
 			while True:
 				touche = readchar.readkey()

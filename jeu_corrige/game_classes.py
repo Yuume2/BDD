@@ -3,11 +3,11 @@ import random
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
-from jeu_Esteban.affichage import Affichage
-from vues import (OPTIONS_TOUR, VueChargerSauvegarde, VueChoixCible, VueGameOver, VueInfoTour,
-                  VueInventaire, VueLeaderboard, VueQuitter, VueSelectionCibleObjet,
-                  VueSelectionEquipe, VueTourJoueur)
-from jeu_Esteban.model import (CharacterDB, CharacterSaveDB, Difficulty, MonsterDB, MonsterSaveDB,
+from affichage import Affichage
+from vues import (OPTIONS_TOUR, vue_charger_sauvegarde, vue_choix_cible, vue_game_over, vue_info_tour,
+                  vue_inventaire, vue_leaderboard, vue_quitter, vue_selection_cible_objet,
+                  vue_selection_equipe, vue_tour_joueur)
+from model import (CharacterDB, CharacterSaveDB, Difficulty, MonsterDB, MonsterSaveDB,
                    SaveDB, ScoreDB, VagueDB)
 
 ACTION_ATTAQUER, ACTION_OBJET, ACTION_PASSER, ACTION_SAUVEGARDER = range(4)
@@ -35,10 +35,10 @@ class Equipable(Item):
 
 @dataclass
 class Consumable(Item):
-    def Use(self, target: "Entity"):
+    def use(self, target: "Entity"):
         for stat, value in self.stats.items():
             if stat == "hp":
-                target.Heal(value)
+                target.heal(value)
             elif stat == "attack":
                 target.attack += value
             elif stat == "defense":
@@ -55,22 +55,22 @@ class Entity(ABC):
         self.attack = attack
         self.defense = defense
 
-    def IsAlive(self) -> bool:
+    def is_alive(self) -> bool:
         return self.hp > 0
 
-    def TakeDamage(self, amount: int):
+    def take_damage(self, amount: int):
         self.hp = max(0, self.hp - amount)
 
-    def Heal(self, amount: int):
+    def heal(self, amount: int):
         self.hp = min(self.max_hp, self.hp + amount)
 
-    def attack(self, target: "Entity") -> int:
+    def attack_target(self, target: "Entity") -> int:
         damage = self._compute_damage(target)
-        target.TakeDamage(damage)
+        target.take_damage(damage)
         return damage
 
     @abstractmethod
-    def PlayTurn(self, player: "Player", ennemies: List["Enemy"]):
+    def play_turn(self, player: "Player", ennemies: List["Enemy"]):
         ...
 
     def _compute_damage(self, target: "Entity") -> int:
@@ -78,7 +78,7 @@ class Entity(ABC):
         return damage
 
     def __str__(self) -> str:
-        if not self.IsAlive():
+        if not self.is_alive():
             return f"{self.name} KO"
         return f"{self.name} PV {self.hp}/{self.max_hp} ATK {self.attack} DEF {self.defense}"
 
@@ -95,33 +95,33 @@ class Enemy(Entity):
             return True
         return False
 
-    def DropLoot(self) -> List[Item]:
+    def drop_loot(self) -> List[Item]:
         loot: List[Item] = []
         for item in self.dropables:
             if self.is_dropped(item):
                 loot.append(item)
         return loot
 
-    def PlayTurn(self, player: "Player", ennemies: List["Enemy"]):
+    def play_turn(self, player: "Player", ennemies: List["Enemy"]):
         # Pour un monstre, "ennemies" est la liste des monstres de la vague (affichage)
         target = self._choose_target(player.team)
         if target is None:
             return
 
-        damage = self.attack(target)
+        damage = self.attack_target(target)
         message = f"{self.name} inflige {damage} points de dégâts à {target.name}"
-        if not target.IsAlive():
+        if not target.is_alive():
             message += f"\n{target.name} est KO !"
-        Affichage.display_vue(VueInfoTour(player.team, message, ennemies))
+        Affichage.display_vue(vue_info_tour(player.team, message, ennemies))
 
     def _choose_target(self, team: List["Character"]) -> "Character | None":
-        alive_characters = [char for char in team if char.IsAlive()]
+        alive_characters = [char for char in team if char.is_alive()]
         if not alive_characters:
             return None
         return random.choice(alive_characters)
 
     def __str__(self) -> str:
-        if not self.IsAlive():
+        if not self.is_alive():
             return f"{self.name} KO"
         return f"{self.name} PV {self.hp}/{self.max_hp} ATK {self.attack} DEF {self.defense} \n Loot: {[item.name for item in self.dropables]}"
 
@@ -134,7 +134,7 @@ class Character(Entity):
         self._base_defense = defense
         super().__init__(name, hp, max_hp, attack, defense)
         for item in equipement or []:
-            self.EquipItem(item)
+            self.equip_item(item)
 
     # attack et defense sont dérivées : valeur de base + bonus de l'équipement.
     # Le setter retire le bonus pour que "perso.attack += 10" ne modifie que la base.
@@ -154,57 +154,57 @@ class Character(Entity):
     def defense(self, value: int):
         self._base_defense = value
 
-    def EquipItem(self, item: Equipable) -> Equipable | None:
+    def equip_item(self, item: Equipable) -> Equipable | None:
         removed_item: Equipable | None = None
-        if not self.IsSlotAvailable(item.item_type):
-            equipped_item = self.GetEquipment(item.item_type)
+        if not self.is_slot_available(item.item_type):
+            equipped_item = self.get_equipment(item.item_type)
             if equipped_item is None:
                 raise ValueError(
                     f"{self.name} a déjà un équipement de type {item.item_type} mais aucun objet n'a été trouvé pour le déséquiper")
-            removed_item = self.UnequipItem(equipped_item)
+            removed_item = self.unequip_item(equipped_item)
         self.equipement.append(item)
         return removed_item
 
-    def UnequipItem(self, item: Equipable) -> Equipable:
+    def unequip_item(self, item: Equipable) -> Equipable:
         self.equipement.remove(item)
         return item
 
-    def IsSlotAvailable(self, slot_name: str) -> bool:
-        return self.GetEquipment(slot_name) is None
+    def is_slot_available(self, slot_name: str) -> bool:
+        return self.get_equipment(slot_name) is None
 
-    def GetEquipment(self, slot_name: str) -> Optional[Equipable]:
+    def get_equipment(self, slot_name: str) -> Optional[Equipable]:
         for item in self.equipement:
             if item.item_type == slot_name:
                 return item
         return None
 
-    def ProjectDamage(self, target: Entity) -> int:
+    def project_damage(self, target: Entity) -> int:
         return self._compute_damage(target)
 
-    def PlayTurn(self, player: "Player", ennemies: List["Enemy"]) -> bool:
+    def play_turn(self, player: "Player", ennemies: List["Enemy"]) -> bool:
         """Retourne False si le joueur annule (Échap) le choix de la cible."""
-        action = Affichage.display_vue(VueChoixCible(
+        action = Affichage.display_vue(vue_choix_cible(
             player.team, self, ennemies), len(ennemies))
         if action is None:
             return False
         target = ennemies[action]
-        damage = self.attack(target)
-        Affichage.display_vue(VueInfoTour(
+        damage = self.attack_target(target)
+        Affichage.display_vue(vue_info_tour(
             player.team, f"{self.name} inflige {damage} points de dégâts à {target.name}", ennemies))
-        if not target.IsAlive():
-            list_of_loot = target.DropLoot()
+        if not target.is_alive():
+            list_of_loot = target.drop_loot()
             player.inventory.extend(list_of_loot)
             message = f"{target.name} est vaincu !"
             if list_of_loot:
                 message += f"\n{self.name} récupère : {', '.join(item.name for item in list_of_loot)}"
-            Affichage.display_vue(VueInfoTour(player.team, message, ennemies))
+            Affichage.display_vue(vue_info_tour(player.team, message, ennemies))
         return True
 
     def _equipment_bonus(self, stat: str) -> int:
         return sum(item.stats.get(stat, 0) for item in self.equipement)
 
     @classmethod
-    def FromDTO(cls, data: CharacterDB) -> "Character":
+    def from_dto(cls, data: CharacterDB) -> "Character":
         return cls(
             name=data.name,
             hp=data.hp,
@@ -215,17 +215,17 @@ class Character(Entity):
         )
 
     @classmethod
-    def FromSave(cls, db, data: CharacterSaveDB) -> "Character":
+    def from_save(cls, db, data: CharacterSaveDB) -> "Character":
         base = CharacterDB.find_by_name(db, data.name)
         if base is None:
             raise ValueError(f"Personnage inconnu : {data.name}")
-        character = cls.FromDTO(base)
+        character = cls.from_dto(base)
         character.hp = max(0, min(data.hp, character.max_hp))
         for item in data.equipement:
-            character.EquipItem(item.to_game_item(db))
+            character.equip_item(item.to_game_item(db))
         return character
 
-    def ToSave(self) -> CharacterSaveDB:
+    def to_save(self) -> CharacterSaveDB:
         return CharacterSaveDB(name=self.name, hp=self.hp, equipement=list(self.equipement))
 
 
@@ -243,12 +243,12 @@ class Player:
     def _get_available_characters(self, db) -> List[Character]:
         result = CharacterDB.find_all(db)
 
-        return [Character.FromDTO(data) for data in result]
+        return [Character.from_dto(data) for data in result]
 
     def get_alive_characters(self) -> List[Character]:
-        return [char for char in self.team if char.IsAlive()]
+        return [char for char in self.team if char.is_alive()]
 
-    def createteam(self, db):
+    def create_team(self, db):
         available_characters = self._get_available_characters(db)
         while not self._is_team_full() and available_characters:
             to_add = self.pick_character(available_characters)
@@ -259,47 +259,47 @@ class Player:
 
     def pick_character(self, available_characters: List[Character]) -> Optional[Character]:
         index_of_selection = Affichage.display_vue(
-            VueSelectionEquipe(self.team, available_characters), len(available_characters))
+            vue_selection_equipe(self.team, available_characters), len(available_characters))
         if index_of_selection is None:
             return None
         return available_characters[index_of_selection]
 
-    def isteamalive(self) -> bool:
-        return any(char.IsAlive() for char in self.team)
+    def is_team_alive(self) -> bool:
+        return any(char.is_alive() for char in self.team)
 
-    def checkinventory(self) -> bool:
+    def check_inventory(self) -> bool:
         """Retourne True si un objet a été utilisé."""
         index_of_selection = Affichage.display_vue(
-            VueInventaire(self.inventory, self.team), len(self.inventory))
+            vue_inventaire(self.inventory, self.team), len(self.inventory))
         if index_of_selection is None or len(self.inventory) == 0:
             return False
         selected_item = self.inventory[index_of_selection]
-        return self.UseItem(selected_item)
+        return self.use_item(selected_item)
 
     def use_item(self, item: Item) -> bool:
         index_of_selection = Affichage.display_vue(
-            VueSelectionCibleObjet(item, self.team), len(self.team))
+            vue_selection_cible_objet(item, self.team), len(self.team))
         if index_of_selection is None:
             return False
         selected_character: Character = self.team[index_of_selection]
-        if not selected_character.IsAlive():
+        if not selected_character.is_alive():
             return False
         self.inventory.remove(item)
         if isinstance(item, Equipable):
-            removed_item = selected_character.EquipItem(item)
+            removed_item = selected_character.equip_item(item)
             if removed_item is not None:
                 self.inventory.append(removed_item)
         elif isinstance(item, Consumable):
-            item.Use(selected_character)
+            item.use(selected_character)
         else:
             raise ValueError(f"Item de type inconnu : {type(item)}")
         return True
 
-    def improvescore(self, turn: int):
+    def improve_score(self, turn: int):
         multiplier = max(1, 5 - turn - 1)
 
         for character in self.team:
-            if character.IsAlive():
+            if character.is_alive():
                 self.score += character.hp * multiplier
 
 
@@ -310,9 +310,9 @@ class Vague:
         self.db = db
         self.save_requested = False
 
-    def pickenemies(self) -> None:
+    def pick_enemies(self) -> None:
         vague = VagueDB.find_wave_number(self.db, self.vague_actuelle)
-        lap = self.getdifficulty()
+        lap = self.get_difficulty()
         possible_monsters = VagueDB.get_enemies(self.db, vague, lap)
         # copie : random.choices peut tirer plusieurs fois le même monstre
         self.monsters = [copy.deepcopy(monster)
@@ -330,9 +330,9 @@ class Vague:
                 monster.name = f"{monster.name} {seen[monster.name]}"
 
     def _is_vague_over(self, player: Player) -> bool:
-        return not player.isteamalive() or not self.getalivemonsters()
+        return not player.is_team_alive() or not self.get_alive_monsters()
 
-    def playvague(self, player: Player) -> bool:
+    def play_vague(self, player: Player) -> bool:
         """Joue la vague. Retourne False si l'équipe est vaincue.
 
         Si le joueur demande une sauvegarde, la vague s'interrompt
@@ -340,8 +340,8 @@ class Vague:
         """
         self.save_requested = False
         # Une vague chargée depuis une sauvegarde a déjà ses monstres
-        if not self.getalivemonsters():
-            self.pickenemies()
+        if not self.get_alive_monsters():
+            self.pick_enemies()
         turn = 1
         while not self._is_vague_over(player):
             self._player_turn(player)
@@ -350,33 +350,33 @@ class Vague:
             self._monster_turn(player)
             turn += 1
 
-        if player.isteamalive():
-            Affichage.display_vue(VueInfoTour(
+        if player.is_team_alive():
+            Affichage.display_vue(vue_info_tour(
                 player.team, f"Vague {self.vague_actuelle} terminée !", self.monsters))
             self.vague_actuelle += 1
-            player.improvescore(turn)
+            player.improve_score(turn)
             self.monsters = []
 
-        return player.isteamalive()
+        return player.is_team_alive()
 
-    def getalivemonsters(self) -> List[Enemy]:
-        return [monster for monster in self.monsters if monster.IsAlive()]
+    def get_alive_monsters(self) -> List[Enemy]:
+        return [monster for monster in self.monsters if monster.is_alive()]
 
     def _monster_turn(self, player: Player):
-        for monster in self.getalivemonsters():
-            if not player.isteamalive():
+        for monster in self.get_alive_monsters():
+            if not player.is_team_alive():
                 return
-            monster.PlayTurn(player, self.monsters)
+            monster.play_turn(player, self.monsters)
 
     def _player_turn(self, player: Player):
-        for character in player.getalivecharacters():
+        for character in player.get_alive_characters():
             done = False
             while not done:
-                alive_monsters = self.getalivemonsters()
+                alive_monsters = self.get_alive_monsters()
                 if not alive_monsters:
                     return
                 action = Affichage.display_vue(
-                    VueTourJoueur(player.team, character, alive_monsters), len(OPTIONS_TOUR))
+                    vue_tour_joueur(player.team, character, alive_monsters), len(OPTIONS_TOUR))
                 done = self.launch_process(
                     action, character, player, alive_monsters)
                 if self.save_requested:
@@ -385,9 +385,9 @@ class Vague:
     def launch_process(self, choix, perso: Character, player: Player, monsters: List[Enemy]) -> bool:
         """Exécute l'action choisie. Retourne True si le tour du personnage est terminé."""
         if choix == ACTION_ATTAQUER:
-            return perso.PlayTurn(player, monsters)
+            return perso.play_turn(player, monsters)
         if choix == ACTION_OBJET:
-            return player.CheckInventory()
+            return player.check_inventory()
         if choix == ACTION_PASSER:
             return True
         if choix == ACTION_SAUVEGARDER:
@@ -395,16 +395,16 @@ class Vague:
             return True
         return False
 
-    def getdifficulty(self) -> int:
+    def get_difficulty(self) -> int:
         return VagueDB.get_lap(self.db, self.vague_actuelle)
 
-    def tosave(self) -> List[MonsterSaveDB]:
-        return [MonsterSaveDB(name=mon.name, hp=mon.hp) for mon in self.getalivemonsters()]
+    def to_save(self) -> List[MonsterSaveDB]:
+        return [MonsterSaveDB(name=mon.name, hp=mon.hp) for mon in self.get_alive_monsters()]
 
     @classmethod
-    def fromsave(cls, db, vague_actuelle: int, monsters: List[MonsterSaveDB]) -> "Vague":
+    def from_save(cls, db, vague_actuelle: int, monsters: List[MonsterSaveDB]) -> "Vague":
         vague = cls(vague_actuelle, [], db)
-        difficulty = Difficulty.get_difficulty(db, vague.getdifficulty())
+        difficulty = Difficulty.get_difficulty(db, vague.get_difficulty())
         for saved in monsters:
             # le nom peut avoir été suffixé ("Goblin 2") pour les doublons
             base_name = saved.name
@@ -433,64 +433,64 @@ class Game:
         name = Affichage.demander_input("Entrez votre pseudo : ").strip()
         return name or "Joueur"
 
-    def savegame(self):
+    def save_game(self):
         save_data = SaveDB(
             player_name=self.player.name,
             score=self.player.score,
             vague_actuelle=self.vague.vague_actuelle,
-            equipe=[char.ToSave() for char in self.player.team],
-            monsters=self.vague.ToSave(),
+            equipe=[char.to_save() for char in self.player.team],
+            monsters=self.vague.to_save(),
             inventaire=list(self.player.inventory)
         )
         save_data.save(self.mongoclient)
-        Affichage.display_vue(VueInfoTour(
+        Affichage.display_vue(vue_info_tour(
             self.player.team, f"Partie de {self.player.name} sauvegardée (vague {self.vague.vague_actuelle})", self.vague.monsters))
 
-    def loadgame(self) -> bool:
+    def load_game(self) -> bool:
         """Charge une sauvegarde et la joue. Retourne True si le joueur veut quitter."""
         save_data = SaveDB.find_all(self.mongoclient)
         choix = Affichage.display_vue(
-            VueChargerSauvegarde(save_data), len(save_data))
+            vue_charger_sauvegarde(save_data), len(save_data))
         if choix is None or not save_data:
             return False
         save = save_data[choix]
-        team = [Character.FromSave(self.mongoclient, char) for char in save.equipe]
+        team = [Character.from_save(self.mongoclient, char) for char in save.equipe]
         inventory: List[Item] = [item.to_game_item(self.mongoclient)
                                  for item in save.inventaire]
         self.player = Player(save.player_name, save.score, team, inventory)
-        self.vague = Vague.fromsave(
+        self.vague = Vague.from_save(
             self.mongoclient, save.vague_actuelle, save.monsters)
         return self._play()
 
-    def launchgame(self) -> bool:
+    def launch_game(self) -> bool:
         """Lance une nouvelle partie. Retourne True si le joueur veut quitter."""
         self.player = Player(self._ask_player_name(), 0, [], [])
         self.vague = Vague(1, [], self.mongoclient)
-        self.player.CreateTeam(self.mongoclient)
+        self.player.create_team(self.mongoclient)
         return self._play()
 
     def _play(self) -> bool:
-        while self.vague.PlayVague(self.player):
+        while self.vague.play_vague(self.player):
             if self.vague.save_requested:
-                self.savegame()
+                self.save_game()
                 return False
-        return self.GameOver()
+        return self.game_over()
 
     def game_over(self) -> bool:
         ScoreDB(player_name=self.player.name,
                 score=self.player.score).save(self.mongoclient)
         # partie perdue : la sauvegarde n'a plus de sens
         SaveDB.delete(self.mongoclient, self.player.name)
-        Affichage.display_vue(VueInfoTour(
+        Affichage.display_vue(vue_info_tour(
             self.player.team, f"Votre équipe est vaincue à la vague {self.vague.vague_actuelle}.\nScore final : {self.player.score}", self.vague.monsters))
-        choix = Affichage.display_vue(VueGameOver(), 2)
+        choix = Affichage.display_vue(vue_game_over(), 2)
         return choix == 1
 
-    def showleaderboard(self):
+    def show_leaderboard(self):
         leaderboard_data = ScoreDB.get_leaderboard(self.mongoclient)
-        Affichage.display_vue(VueLeaderboard(leaderboard_data))
+        Affichage.display_vue(vue_leaderboard(leaderboard_data))
 
     def exit(self):
         from sys import exit
-        Affichage.display_vue(VueQuitter())
+        Affichage.display_vue(vue_quitter())
         exit()

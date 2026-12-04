@@ -3,7 +3,7 @@ from rich.panel import Panel
 from rich.columns import Columns
 from rich.layout import Layout
 from typing import Callable
-from jeu_Esteban.affichage import Affichage
+from affichage import Affichage
 
 
 OPTIONS_TOUR = ["Attaquer", "Utiliser un objet", "Passer", "Sauvegarder et quitter"]
@@ -51,7 +51,7 @@ def details_sauvegarde(sauvegarde) -> str:
 	return "\n".join(lignes)
 
 
-def vueinventaire(inventaire: List, team: List) -> Callable:
+def vue_inventaire(inventaire: List, team: List) -> Callable:
 	def create_details_info(index: int) -> str:
 		if not inventaire:
 			return "Inventaire vide"
@@ -90,7 +90,7 @@ def vueinventaire(inventaire: List, team: List) -> Callable:
 	return inner_vueinventaire
 
 
-def vueselectioncibleobjet(objet, team: List) -> Callable:
+def vue_selection_cible_objet(objet, team: List) -> Callable:
 	def inner_vueselectioncibleobjet(index: int):
 
 		selected_box = Affichage.create_select_box(
@@ -151,7 +151,7 @@ def vue_tour_joueur(team: List, perso, ennemis: List) -> Callable:
 	return inner_vue_tour_joueur
 
 
-def vue_choix_cible( perso, ennemis: List) -> Callable:
+def vue_choix_cible(team: List, perso, ennemis: List) -> Callable:
 	def inner_vue_choix_cible(index: int):
 
 		persobox = Affichage.create_info_box(
@@ -172,7 +172,7 @@ def vue_choix_cible( perso, ennemis: List) -> Callable:
 
 		details = Affichage.create_info_box(
 			titre="Projection des degats pour la cible",
-			info=str(perso.ProjectDamage(ennemis[index])),
+			info=str(perso.project_damage(ennemis[index])),
 			box_color="magenta",
 			text_color="white"
 		)
